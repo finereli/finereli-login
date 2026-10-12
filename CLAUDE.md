@@ -8,4 +8,5 @@ No per-app registration, no consent screens, no user database.
   (finereli/claude-skills, `pwa/kit/login/`), kept here for the tests. The kit
   is the source: change a client file there, `kit.py bump login`, then copy it
   here and into the apps (`kit.py status <app>`; 100 Shots is the first).
-- Deploy (`npm run deploy`) once `npm test` and `npm run check` pass.
+- Commit and push straight to `main`, no branches or pull requests. Deploy
+  (`npm run deploy`) once `npm test` and `npm run check` pass.
