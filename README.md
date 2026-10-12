@@ -41,7 +41,8 @@ each app's own business.
 
 ## Using it in an app
 
-Copy the two files in `client/` into the app:
+Use the pwa kit's `login/` item (`~/.claude/skills/pwa/kit/login/`), the
+source of the two files in `client/`:
 
 - `client/login.ts` (browser): `new FinereliLogin({ storageKey })`, then
   `handleRedirect()` once at startup, `signIn()`, `signOut()`, `token`, `user`,
@@ -59,7 +60,8 @@ Copy the two files in `client/` into the app:
   `https://login.finereli.com` (unused), scopes openid/email/profile,
   published (not Testing).
 - `GOOGLE_CLIENT_ID` is a var in `wrangler.jsonc`.
-- Secrets: `GOOGLE_CLIENT_SECRET`, and `SIGNING_KEY`
+- Secrets: `GOOGLE_CLIENT_SECRET` (also in Eli's 1Password and the cloud
+  environment, with the client id), and `SIGNING_KEY`
   (`npm run key | npx wrangler secret put SIGNING_KEY`). The key exists only
   in the secret. Replacing it signs everyone out of every app once; their
   next sign-in is a tap.
