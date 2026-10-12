@@ -9,8 +9,8 @@
     "ISSUER": "https://login.finereli.com",
     // Apps allowed to receive a sign-in. Add another domain here, comma separated.
     "ALLOWED_ORIGINS": "https://finereli.com,https://*.finereli.com,http://localhost:*,http://127.0.0.1:*",
-    // The one OAuth client, in the finereli Google Cloud project.
-    "GOOGLE_CLIENT_ID": ""
+    // The one OAuth client, Google Cloud project finereli-com-511411.
+    "GOOGLE_CLIENT_ID": "225729760916-mb8vt45t15jtm3aliojajtbkp1fmh3au.apps.googleusercontent.com"
   },
   // Secrets (wrangler secret put): GOOGLE_CLIENT_SECRET, SIGNING_KEY (npm run key)
   "observability": { "enabled": true }
