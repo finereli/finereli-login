@@ -1,0 +1,17 @@
+{
+  "name": "finereli-login",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "routes": [{ "pattern": "login.finereli.com", "custom_domain": true }],
+  // One-time codes (60s) and sign-in states (10 min). Nothing else is stored.
+  "kv_namespaces": [{ "binding": "CODES", "id": "6c4e913d0cb04ddc9e4e30f14f842990" }],
+  "vars": {
+    "ISSUER": "https://login.finereli.com",
+    // Apps allowed to receive a sign-in. Add another domain here, comma separated.
+    "ALLOWED_ORIGINS": "https://finereli.com,https://*.finereli.com,http://localhost:*,http://127.0.0.1:*",
+    // The one OAuth client, in the finereli Google Cloud project.
+    "GOOGLE_CLIENT_ID": ""
+  },
+  // Secrets (wrangler secret put): GOOGLE_CLIENT_SECRET, SIGNING_KEY (npm run key)
+  "observability": { "enabled": true }
+}
