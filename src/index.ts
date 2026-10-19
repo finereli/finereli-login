@@ -6,6 +6,8 @@
 //        Either way it lands on <url>?finereli_code=<one-time code>.
 //   GET  /callback/google   Google's redirect. The only URI Google knows.
 //   POST /exchange {code}   The app trades the code for a token scoped to it.
+//        With "key": true (server to server only) the reply also carries a
+//        data key for this person in this app. See appKey().
 //   POST /refresh           Bearer <token>: a fresh token, same app.
 //   GET  /logout?return=    Forget this browser's session here.
 //   GET  /jwks.json         The public key apps verify tokens with.
@@ -24,6 +26,8 @@ export interface Env {
   GOOGLE_CLIENT_ID: string
   GOOGLE_CLIENT_SECRET: string
   SIGNING_KEY: string
+  /** Master secret for appKey(). 32+ random bytes, base64. Losing it loses every key derived from it. */
+  KEY_SECRET?: string
 }
 
 const SESSION_COOKIE = '__Host-finereli-session'
@@ -94,7 +98,7 @@ async function exchange(req: Request, env: Env): Promise<Response> {
   const cors = corsHeaders(req, env)
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
   if (req.method !== 'POST') return json({ error: 'method' }, 405, cors)
-  const { code } = (await req.json().catch(() => ({}))) as { code?: string }
+  const { code, key } = (await req.json().catch(() => ({}))) as { code?: string; key?: boolean }
   const saved = code && (await env.CODES.get(`code:${code}`))
   if (!saved) return json({ error: 'invalid_code' }, 400, cors)
   await env.CODES.delete(`code:${code}`)
@@ -103,7 +107,12 @@ async function exchange(req: Request, env: Env): Promise<Response> {
   // (no Origin header) is trusted to know which app it is.
   const origin = req.headers.get('Origin')
   if (origin && origin !== aud) return json({ error: 'wrong_app' }, 400, cors)
-  return json(await tokenResponse(env, user, aud), 200, cors)
+  const reply = await tokenResponse(env, user, aud)
+  if (!key) return json(reply, 200, cors)
+  // A data key goes to an app's server, never to a browser.
+  if (origin) return json({ error: 'key_needs_server' }, 400, cors)
+  if (!env.KEY_SECRET) return json({ error: 'keys_not_set_up' }, 503, cors)
+  return json({ ...reply, key: await appKey(env.KEY_SECRET, aud, user.sub) }, 200, cors)
 }
 
 async function refresh(req: Request, env: Env): Promise<Response> {
@@ -164,6 +173,20 @@ async function tokenResponse(env: Env, user: User, aud: string) {
   const token = await mint(env, user, aud, TOKEN_DAYS)
   const { sub, email, name, picture } = user
   return { token, expiresAt: Date.now() + TOKEN_DAYS * 86400_000, user: { sub, email, name, picture } }
+}
+
+// A data key for one person in one app: HKDF(master secret, salt = the app's
+// origin, info = their Google sub). Nothing is stored, so the same person gets
+// the same key on every device and every visit, and each app gets a different
+// key for the same person. Whoever holds KEY_SECRET can derive any of them, so
+// it is a master key, and the apps that use it should say so.
+export async function appKey(secret: string, aud: string, sub: string): Promise<string> {
+  const raw = Uint8Array.from(atob(secret), (c) => c.charCodeAt(0))
+  const base = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveBits'])
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode(aud), info: new TextEncoder().encode(`finereli-login:key:v1:${sub}`) },
+    base, 256)
+  return btoa(String.fromCharCode(...new Uint8Array(bits))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
 let cachedKey: { raw: string; jwk: PrivateJwk } | null = null

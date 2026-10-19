@@ -23,6 +23,7 @@ beforeAll(async () => {
     ALLOWED_ORIGINS: 'https://*.finereli.com,http://localhost:*',
     GOOGLE_CLIENT_ID: 'cid',
     GOOGLE_CLIENT_SECRET: 'secret',
+    KEY_SECRET: btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))),
     SIGNING_KEY: JSON.stringify({ ...(await crypto.subtle.exportKey('jwk', privateKey)), kid: 'test' }),
   }
 })
@@ -92,6 +93,23 @@ describe('sign-in flow', () => {
     const session = cookie.split('=')[1]
     const sess = await call('/refresh', { method: 'POST', headers: { Authorization: `Bearer ${session}` } })
     expect(sess.status).toBe(401)
+  })
+
+  it('gives an app server a stable data key for this person, different per app and never to a browser', async () => {
+    const redeem = async (app: string, init: RequestInit) => {
+      const start = await call(`/start?return=${encodeURIComponent(`${app}/`)}`, { headers: { Cookie: cookie } })
+      const code = new URL(start.headers.get('Location')!).searchParams.get('finereli_code')
+      return call('/exchange', { method: 'POST', ...init, body: JSON.stringify({ code, key: true }) })
+    }
+    const a = (await (await redeem(APP, {})).json()) as { key: string }
+    const b = (await (await redeem(APP, {})).json()) as { key: string }
+    const c = (await (await redeem('https://notime.finereli.com', {})).json()) as { key: string }
+    expect(a.key).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(b.key).toBe(a.key)
+    expect(c.key).not.toBe(a.key)
+    expect((await redeem(APP, { headers: { Origin: APP } })).status).toBe(400)
+    const plain = await call('/exchange', { method: 'POST', body: JSON.stringify({ code: 'x' }) })
+    expect(plain.status).toBe(400)
   })
 
   it('serves the public key without the private part', async () => {

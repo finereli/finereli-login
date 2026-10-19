@@ -26,6 +26,14 @@ for the same app (the client does this once a day while in use). `sub` is the
 Google account id, the same one any Google client sees, so an app moving here
 from its own Google client keeps its users.
 
+An app that wants a data key for the person (to encrypt what it stores) sends
+`{code, key: true}` from its server. The reply then also has `key`: 32 bytes,
+base64url, `HKDF-SHA256(KEY_SECRET, salt = app origin, info = sub)`. Nothing is
+stored, so the same person gets the same key on every device and visit, and
+each app gets a different one. A browser asking for it is refused. The honest
+limit: whoever holds `KEY_SECRET` can derive every key, so this protects data
+from a leaked database, not from the operator. Apps using it should say so.
+
 `?prompt=select_account` on `/start` skips the cookie and shows Google's
 account chooser. `/logout?return=` forgets the session cookie.
 
@@ -62,7 +70,10 @@ source of the two files in `client/`:
 - `GOOGLE_CLIENT_ID` is a var in `wrangler.jsonc`.
 - Secrets: `GOOGLE_CLIENT_SECRET` (also in Eli's 1Password and the cloud
   environment, with the client id), and `SIGNING_KEY`
-  (`npm run key | npx wrangler secret put SIGNING_KEY`). The key exists only
+  (`npm run key | npx wrangler secret put SIGNING_KEY`), and `KEY_SECRET`
+  (`npm run key-secret | npx wrangler secret put KEY_SECRET`; also in
+  1Password, since losing it makes every app's encrypted data unreadable).
+  Never rotate it. The key exists only
   in the secret. Replacing it signs everyone out of every app once; their
   next sign-in is a tap.
 - KV `CODES` holds one-time codes and sign-in states, nothing else.

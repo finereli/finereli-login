@@ -8,7 +8,8 @@
     "check": "tsc --noEmit",
     "test": "vitest run",
     "deploy": "npm run check && npm test && wrangler deploy",
-    "key": "node scripts/make-key.mjs"
+    "key": "node scripts/make-key.mjs",
+    "key-secret": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64'))\""
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261006.1",

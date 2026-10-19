@@ -8,10 +8,10 @@
   "vars": {
     "ISSUER": "https://login.finereli.com",
     // Apps allowed to receive a sign-in. Add another domain here, comma separated.
-    "ALLOWED_ORIGINS": "https://finereli.com,https://*.finereli.com,http://localhost:*,http://127.0.0.1:*",
+    "ALLOWED_ORIGINS": "https://finereli.com,https://*.finereli.com,http://localhost:*,http://127.0.0.1:*,https://whatsapp-mcp-beta.elifiner.workers.dev",
     // The one OAuth client, Google Cloud project finereli-com-511411.
     "GOOGLE_CLIENT_ID": "225729760916-mb8vt45t15jtm3aliojajtbkp1fmh3au.apps.googleusercontent.com"
   },
-  // Secrets (wrangler secret put): GOOGLE_CLIENT_SECRET, SIGNING_KEY (npm run key)
+  // Secrets (wrangler secret put): GOOGLE_CLIENT_SECRET, SIGNING_KEY (npm run key), KEY_SECRET (npm run key-secret)
   "observability": { "enabled": true }
 }
