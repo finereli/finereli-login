@@ -23,6 +23,7 @@ beforeAll(async () => {
     ALLOWED_ORIGINS: 'https://*.finereli.com,http://localhost:*',
     GOOGLE_CLIENT_ID: 'cid',
     GOOGLE_CLIENT_SECRET: 'secret',
+    KEY_SECRET_2: btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))),
     KEY_SECRET: btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))),
     SIGNING_KEY: JSON.stringify({ ...(await crypto.subtle.exportKey('jwk', privateKey)), kid: 'test' }),
   }
@@ -110,6 +111,22 @@ describe('sign-in flow', () => {
     expect((await redeem(APP, { headers: { Origin: APP } })).status).toBe(400)
     const plain = await call('/exchange', { method: 'POST', body: JSON.stringify({ code: 'x' }) })
     expect(plain.status).toBe(400)
+  })
+
+  it('derives version 2 keys from the second secret', async () => {
+    const redeem = async (body: Record<string, unknown>) => {
+      const start = await call(`/start?return=${encodeURIComponent(`${APP}/`)}`, { headers: { Cookie: cookie } })
+      const code = new URL(start.headers.get('Location')!).searchParams.get('finereli_code')
+      return (await call('/exchange', { method: 'POST', body: JSON.stringify({ code, ...body }) })).json() as Promise<{ key: string; keyVersion?: number }>
+    }
+    const v1 = await redeem({ key: true })
+    const v2 = await redeem({ key: true, keyVersion: 2 })
+    const again = await redeem({ key: true, keyVersion: 2 })
+    expect(v1.keyVersion).toBeUndefined()
+    expect(v2.keyVersion).toBe(2)
+    expect(v2.key).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    expect(v2.key).not.toBe(v1.key)
+    expect(again.key).toBe(v2.key)
   })
 
   it('serves the public key without the private part', async () => {

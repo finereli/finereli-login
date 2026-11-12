@@ -28,6 +28,9 @@ export interface Env {
   SIGNING_KEY: string
   /** Master secret for appKey(). 32+ random bytes, base64. Losing it loses every key derived from it. */
   KEY_SECRET?: string
+  /** A second master secret, for apps that ask for key version 2. KEY_SECRET leaked into a transcript on
+   *  2026-11-10; new apps start here so they never depend on it, and old ones can move over. */
+  KEY_SECRET_2?: string
 }
 
 const SESSION_COOKIE = '__Host-finereli-session'
@@ -98,7 +101,7 @@ async function exchange(req: Request, env: Env): Promise<Response> {
   const cors = corsHeaders(req, env)
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
   if (req.method !== 'POST') return json({ error: 'method' }, 405, cors)
-  const { code, key } = (await req.json().catch(() => ({}))) as { code?: string; key?: boolean }
+  const { code, key, keyVersion } = (await req.json().catch(() => ({}))) as { code?: string; key?: boolean; keyVersion?: number }
   const saved = code && (await env.CODES.get(`code:${code}`))
   if (!saved) return json({ error: 'invalid_code' }, 400, cors)
   await env.CODES.delete(`code:${code}`)
@@ -111,6 +114,10 @@ async function exchange(req: Request, env: Env): Promise<Response> {
   if (!key) return json(reply, 200, cors)
   // A data key goes to an app's server, never to a browser.
   if (origin) return json({ error: 'key_needs_server' }, 400, cors)
+  if (keyVersion === 2) {
+    if (!env.KEY_SECRET_2) return json({ error: 'keys_not_set_up' }, 503, cors)
+    return json({ ...reply, key: await appKey(env.KEY_SECRET_2, aud, user.sub, 2), keyVersion: 2 }, 200, cors)
+  }
   if (!env.KEY_SECRET) return json({ error: 'keys_not_set_up' }, 503, cors)
   return json({ ...reply, key: await appKey(env.KEY_SECRET, aud, user.sub) }, 200, cors)
 }
@@ -180,11 +187,11 @@ async function tokenResponse(env: Env, user: User, aud: string) {
 // the same key on every device and every visit, and each app gets a different
 // key for the same person. Whoever holds KEY_SECRET can derive any of them, so
 // it is a master key, and the apps that use it should say so.
-export async function appKey(secret: string, aud: string, sub: string): Promise<string> {
+export async function appKey(secret: string, aud: string, sub: string, version = 1): Promise<string> {
   const raw = Uint8Array.from(atob(secret), (c) => c.charCodeAt(0))
   const base = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveBits'])
   const bits = await crypto.subtle.deriveBits(
-    { name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode(aud), info: new TextEncoder().encode(`finereli-login:key:v1:${sub}`) },
+    { name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode(aud), info: new TextEncoder().encode(`finereli-login:key:v${version}:${sub}`) },
     base, 256)
   return btoa(String.fromCharCode(...new Uint8Array(bits))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }

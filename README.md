@@ -34,6 +34,12 @@ each app gets a different one. A browser asking for it is refused. The honest
 limit: whoever holds `KEY_SECRET` can derive every key, so this protects data
 from a leaked database, not from the operator. Apps using it should say so.
 
+Sending `keyVersion: 2` as well derives the key from `KEY_SECRET_2` (info
+`finereli-login:key:v2:<sub>`), and the reply says `keyVersion: 2`. The first
+secret leaked into a transcript in November 2026, so new apps start on version
+2. An app moving from 1 to 2 asks for both keys during a window and rewraps
+each account the first time its owner signs in.
+
 `?prompt=select_account` on `/start` skips the cookie and shows Google's
 account chooser. `/logout?return=` forgets the session cookie.
 
