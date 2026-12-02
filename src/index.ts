@@ -12,10 +12,17 @@
 //   GET  /logout?return=    Forget this browser's session here.
 //   GET  /jwks.json         The public key apps verify tokens with.
 //
+//   KeyApi (service binding only, see keys.ts): an app's server trades a
+//   person's token for their data key in that app, or in a paired app.
+//
 // Tokens are ES256 JWTs with aud = the app's origin. An app accepts only its
 // own audience, so a token from one app is useless in another.
 
-import { type Claims, type PrivateJwk, publicJwk, randomId, sign, verify } from './jwt'
+import { WorkerEntrypoint } from 'cloudflare:workers'
+import { type Claims, publicJwk, randomId, sign, verify } from './jwt'
+import { appKey, keyFor, signingJwk as signingKey, type KeyReply } from './keys'
+
+export { appKey }
 import { parseOrigins, originAllowed, returnOrigin } from './origins'
 import { exchangeGoogleCode, googleAuthUrl } from './google'
 
@@ -31,6 +38,15 @@ export interface Env {
   /** A second master secret, for apps that ask for key version 2. KEY_SECRET leaked into a transcript on
    *  2026-11-10; new apps start here so they never depend on it, and old ones can move over. */
   KEY_SECRET_2?: string
+  /** Comma-separated "from>to" origins: a server for `from` may get keys for `to`. See keys.ts. */
+  KEY_SHARES?: string
+}
+
+/** Data keys for this account's own Workers, through a service binding. See keys.ts. */
+export class KeyApi extends WorkerEntrypoint<Env> {
+  key(token: string, app?: string, version?: number): Promise<KeyReply> {
+    return keyFor(this.env, token, app, version)
+  }
 }
 
 const SESSION_COOKIE = '__Host-finereli-session'
@@ -180,26 +196,6 @@ async function tokenResponse(env: Env, user: User, aud: string) {
   const token = await mint(env, user, aud, TOKEN_DAYS)
   const { sub, email, name, picture } = user
   return { token, expiresAt: Date.now() + TOKEN_DAYS * 86400_000, user: { sub, email, name, picture } }
-}
-
-// A data key for one person in one app: HKDF(master secret, salt = the app's
-// origin, info = their Google sub). Nothing is stored, so the same person gets
-// the same key on every device and every visit, and each app gets a different
-// key for the same person. Whoever holds KEY_SECRET can derive any of them, so
-// it is a master key, and the apps that use it should say so.
-export async function appKey(secret: string, aud: string, sub: string, version = 1): Promise<string> {
-  const raw = Uint8Array.from(atob(secret), (c) => c.charCodeAt(0))
-  const base = await crypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveBits'])
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode(aud), info: new TextEncoder().encode(`finereli-login:key:v${version}:${sub}`) },
-    base, 256)
-  return btoa(String.fromCharCode(...new Uint8Array(bits))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
-let cachedKey: { raw: string; jwk: PrivateJwk } | null = null
-function signingKey(env: Env): PrivateJwk {
-  if (cachedKey?.raw !== env.SIGNING_KEY) cachedKey = { raw: env.SIGNING_KEY, jwk: JSON.parse(env.SIGNING_KEY) }
-  return cachedKey.jwk
 }
 
 function callbackUrl(env: Env) {

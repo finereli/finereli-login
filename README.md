@@ -40,6 +40,26 @@ secret leaked into a transcript in November 2026, so new apps start on version
 2. An app moving from 1 to 2 asks for both keys during a window and rewraps
 each account the first time its owner signs in.
 
+Apps whose browser redeems the code (the pwa kit's popup flow) never see a key
+at `/exchange`. Their servers get it from the `KeyApi` entrypoint instead
+(`src/keys.ts`), through a Cloudflare service binding:
+
+```jsonc
+"services": [{ "binding": "LOGIN", "service": "finereli-login", "entrypoint": "KeyApi" }]
+```
+
+```ts
+const r = await env.LOGIN.key(token)            // { ok, sub, app, key, keyVersion: 2 }
+const p = await env.LOGIN.key(token, 'https://pyramid.finereli.com')
+```
+
+The server passes a person's token for its app and gets that person's key for
+the same app, version 2 by default. A service binding only reaches Workers on
+this Cloudflare account, so a token stolen from a browser is no use without one
+of them. A server may also ask for another app's key when `KEY_SHARES` pairs
+them (`from>to`): Slow Reader's server holds a reader's token and already reads
+and writes their Pyramid, so it may get their Pyramid key. Pairs go one way.
+
 `?prompt=select_account` on `/start` skips the cookie and shows Google's
 account chooser. `/logout?return=` forgets the session cookie.
 
