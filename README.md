@@ -14,11 +14,11 @@ It does two things:
 - **A leaked database is noise.** The apps store only data sealed with keys that come from here, and this service stores no keys, no users and no passwords. Its only storage holds one-time sign-in codes for 60 seconds.
 - **A token from one app is useless in another.** Every token names the app it was made for, and apps refuse the rest.
 - **Keys go to servers, never to browsers.** A browser that asks for one is refused.
-- **The operator could derive your keys.** Whoever holds the master secret (me) can work out any person's key for any app. So the encryption protects you from leaks, stolen backups and anyone looking inside Cloudflare, but not from the person running this. The apps that use it say so, and the code here lets you check what that means. If that's not good enough, the apps can be run on your own Cloudflare account with your own copy of this service, or with a password only you know.
+- **The operator could derive your keys.** Whoever holds the master secret (me) can work out any person's key for any app. So the encryption protects you from leaks, stolen backups and anyone looking inside Cloudflare, but not from the person running this. The apps that use it say so, and the code here lets you check what that means. If that's not good enough, run the apps on your own Cloudflare account: WhatsApp MCP has a password mode built in, and Pyramid's sign-in is small enough to swap for your own in a few minutes. Or run your own copy of this service, and the whole set of apps with it.
 
 ## Run your own
 
-You need a Cloudflare account and a Google Cloud OAuth client. See "Setup" below. Apps then point their `LOGIN_URL` at your copy.
+Most people running one app for themselves don't need this: give the app its own sign-in instead. Run your own copy when you want several apps sharing one sign-in and per-app keys. You need a Cloudflare account and a Google Cloud OAuth client (see "Setup" below), and the apps point their `LOGIN_URL` at your copy.
 
 ---
 
